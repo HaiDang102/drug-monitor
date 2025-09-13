@@ -1,66 +1,131 @@
-let url = location.host;//so it works locally and online
+let url = location.protocol + "//" + location.host; // tự động lấy http hoặc https
 
-$("table").rtResponsiveTables();//for the responsive tables plugin
+$("table").rtResponsiveTables();
 
-$("#add_drug").submit(function(event){//on a submit event on the element with id add_drug
-    alert($("#name").val() + " sent successfully!");//alert this in the browser
-})
+// Add drug
+$("#add_drug").submit(function(event) {
+    alert($("#name").val() + " sent successfully!");
+});
 
+// Update drug
+$("#update_drug").submit(function(event) {
+    event.preventDefault();
 
+    var unindexed_array = $(this).serializeArray();
+    var data = {};
 
-$("#update_drug").submit(function(event){// on clicking submit
-    event.preventDefault();//prevent default submit behaviour
+    $.map(unindexed_array, function(n, i) {
+        data[n['name']] = n['value'];
+    });
 
-    //var unindexed_array = $("#update_drug");
-    var unindexed_array = $(this).serializeArray();//grab data from form
-    var data = {}
+    var request = {
+        url: `${url}/api/drugs/${data.id}`,
+        method: "PUT",
+        data: data
+    };
 
-    $.map(unindexed_array, function(n, i){//assign keys and values from form data
-        data[n['name']] = n['value']
-    })
+    $.ajax(request).done(function(response) {
+        alert(data.name + " Updated Successfully!");
+        window.location.href = "/manage";
+    });
+});
 
+// Delete drug
+if (window.location.pathname == "/manage") {
+    $("table tbody").on("click", "a.delete", function() {
+        let id = $(this).attr("data-id");
 
-    var request = {//use a put API request to use data from above to replace what's on database
-    "url" : `https://${url}/api/drugs/${data.id}`,
-    "method" : "PUT",
-    "data" : data
+        let request = {
+            url: `${url}/api/drugs/${id}`,
+            method: "DELETE"
+        };
+
+        if (confirm("Do you really want to delete this drug?")) {
+            $.ajax(request).done(function(response) {
+                alert("Drug deleted Successfully!");
+                location.reload();
+            });
+        }
+    });
 }
 
-$.ajax(request).done(function(response){
-    alert(data.name + " Updated Successfully!");
-		window.location.href = "/manage";//redirects to index after alert is closed
-    })
-
-})
-
-if(window.location.pathname == "/manage"){//since items are listed on manage
-    $ondelete = $("table tbody td a.delete"); //select the anchor with class delete
-    $ondelete.click(function(){//add click event listener
-        let id = $(this).attr("data-id") // pick the value from the data-id
-
-        let request = {//save API request in variable
-            "url" : `https://${url}/api/drugs/${id}`,
-            "method" : "DELETE"
-        }
-
-        if(confirm("Do you really want to delete this drug?")){// bring out confirm box
-            $.ajax(request).done(function(response){// if confirmed, send API request
-                alert("Drug deleted Successfully!");//show an alert that it's done
-                location.reload();//reload the page
-            })
-        }
-
-    })
+// Purchase
+if (window.location.pathname == "/purchase") {
+    $("#drug_days").submit(function(event) {
+        event.preventDefault();
+        $("#purchase_table").show();
+        let days = +$("#days").val();
+        alert("Drugs for " + days + " days!");
+    });
 }
+// Update drug
+$("#update_drug").submit(function(event) {
+    event.preventDefault(); // ngăn form submit mặc định
 
-if(window.location.pathname == "/purchase"){
-//$("#purchase_table").hide();
+    // Lấy dữ liệu từ form
+    var unindexed_array = $(this).serializeArray();
+    var data = {};
 
-$("#drug_days").submit(function(event){//on a submit event on the element with id add_drug
-    event.preventDefault();//prevent default submit behaviour
-    $("#purchase_table").show();
-    days = +$("#days").val();
-    alert("Drugs for " + days + " days!");//alert this in the browser
-})
+    $.map(unindexed_array, function(n, i) {
+        data[n['name']] = n['value'];
+    });
 
+    // Gửi request PUT
+    $.ajax({
+        url: `${url}/api/drugs/${data.id}`, // cần có <input type="hidden" name="id">
+        method: "PUT",
+        contentType: "application/json",
+        data: JSON.stringify(data), // gửi JSON cho backend
+        success: function(response) {
+            alert(data.name + " Updated Successfully!");
+            window.location.href = "/manage"; // redirect sau khi update
+        },
+        error: function(xhr, status, error) {
+            alert("Error updating drug: " + xhr.responseText);
+        }
+    });
+});
+// Catch 404
+app.use((req, res, next) => {
+    const error = new Error("Page Not Found");
+    error.status = 404;
+    next(error);
+});
+
+// General error handler
+app.use((err, req, res, next) => {
+    console.error("🔥 Error caught:", err.message);
+
+    res.status(err.status || 500);
+
+    // API request
+    if (req.originalUrl.startsWith('/api')) {
+        return res.json({
+            status: "error",
+            message: err.message || "Internal Server Error"
+        });
+    }
+
+});
+if (window.location.pathname == "/purchase") {
+    $("#drug_days").submit(function(event) {
+        event.preventDefault();
+        let days = +$("#days").val();
+
+        if (!days || days <= 0) {
+            alert("Please enter a valid number of days");
+            return;
+        }
+
+        // Show purchase table
+        $("#purchase_table").show();
+
+        // Example: update table dynamically
+        $("#purchase_table tbody").empty();
+        for (let i = 0; i < days; i++) {
+            $("#purchase_table tbody").append(`<tr><td>Day ${i+1}</td><td>Drug Info</td></tr>`);
+        }
+
+        alert("Drugs for " + days + " days added to table!");
+    });
 }
